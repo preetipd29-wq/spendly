@@ -1,9 +1,9 @@
 import os
 import sqlite3
 
-from flask import Flask, redirect, render_template, request, session, url_for
+from flask import Flask, abort, flash, redirect, render_template, request, url_for
 
-from database.db import create_user, hash_password, init_db, seed_db
+from database.db import create_user, init_db, seed_db
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-change-me")
@@ -24,33 +24,33 @@ def landing():
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
-    if session.get("user_id"):
-        return redirect(url_for("profile"))
-
     if request.method == "GET":
         return render_template("register.html")
+    if request.method != "POST":
+        abort(405)
 
     name = request.form.get("name", "").strip()
     email = request.form.get("email", "").strip().lower()
     password = request.form.get("password", "")
+    confirm_password = request.form.get("confirm_password", "")
 
-    error = _validate_registration(name, email, password)
+    error = _validate_registration(name, email, password, confirm_password)
     if error is None:
         try:
-            user_id = create_user(name, email, hash_password(password))
+            create_user(name, email, password)
         except sqlite3.IntegrityError:
-            error = "An account with that email already exists."
+            error = "Email already registered"
 
     if error:
-        return render_template("register.html", error=error, name=name, email=email)
+        flash(error, "error")
+        return render_template("register.html", name=name, email=email)
 
-    session.clear()
-    session["user_id"] = user_id
-    return redirect(url_for("profile"))
+    flash("Account created. Please sign in.", "success")
+    return redirect(url_for("login"))
 
 
-def _validate_registration(name, email, password):
-    if not name or not email or not password.strip():
+def _validate_registration(name, email, password, confirm_password):
+    if not name or not email or not password.strip() or not confirm_password.strip():
         return "All fields are required."
     if len(name) > 100:
         return "Name must be 100 characters or fewer."
@@ -59,6 +59,8 @@ def _validate_registration(name, email, password):
         return "Please enter a valid email address."
     if len(password) < 8:
         return "Password must be at least 8 characters."
+    if password != confirm_password:
+        return "Passwords do not match."
     return None
 
 

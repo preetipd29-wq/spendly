@@ -96,13 +96,16 @@ def seed_db():
         conn.close()
 
 
-def create_user(name, email, password_hash):
-    """Insert a user and return the new id. Raises sqlite3.IntegrityError on duplicate email."""
+def create_user(name, email, password):
+    """Hash the password, insert a user and return the new id.
+
+    Raises sqlite3.IntegrityError if the email is already registered.
+    """
     conn = get_db()
     try:
         cur = conn.execute(
             "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
-            (name, email, password_hash),
+            (name, email, hash_password(password)),
         )
         conn.commit()
         return cur.lastrowid
