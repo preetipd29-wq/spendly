@@ -5,8 +5,14 @@ from flask import Flask, abort, flash, redirect, render_template, request, url_f
 
 from database.db import create_user, init_db, seed_db
 
+from database.db import get_db, init_db, seed_db
+
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-change-me")
+
+with app.app_context():
+    init_db()
+    seed_db()
 
 with app.app_context():
     init_db()
