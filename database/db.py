@@ -2,21 +2,38 @@ import os
 import sqlite3
 from datetime import date
 
+from flask import current_app, has_app_context
 from werkzeug.security import generate_password_hash
 
-DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "expense_tracker.db")
+DEFAULT_DB_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "expense_tracker.db",
+)
 
 CATEGORIES = ["Food", "Transport", "Bills", "Health", "Entertainment", "Shopping", "Other"]
 
 
+def hash_password(password):
+    # werkzeug's default (scrypt) needs OpenSSL; the macOS system Python lacks it.
+    return generate_password_hash(password, method="pbkdf2:sha256")
+
+
+def _db_path():
+    if has_app_context():
+        return current_app.config.get("DATABASE", DEFAULT_DB_PATH)
+    return DEFAULT_DB_PATH
+
+
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    """Return a SQLite connection with dict-like rows and foreign keys enabled."""
+    conn = sqlite3.connect(_db_path())
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 
 def init_db():
+    """Create all tables. Safe to call repeatedly."""
     conn = get_db()
     try:
         conn.executescript(
@@ -46,6 +63,7 @@ def init_db():
 
 
 def seed_db():
+    """Insert a demo user and sample expenses, only if no users exist yet."""
     conn = get_db()
     try:
         if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] > 0:
@@ -53,29 +71,54 @@ def seed_db():
 
         cur = conn.execute(
             "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
-            ("Demo User", "demo@spendly.com", generate_password_hash("demo123", method="pbkdf2:sha256")),
+            ("Demo User", "demo@spendly.com", hash_password("demo123")),
         )
         user_id = cur.lastrowid
 
-        today = date.today()
-
-        def day(d):
-            return today.replace(day=min(d, today.day)).strftime("%Y-%m-%d")
-
-        expenses = [
-            (user_id, 450.00, "Food", day(1), "Groceries"),
-            (user_id, 120.00, "Transport", day(3), "Auto rickshaw"),
-            (user_id, 1850.50, "Bills", day(5), "Electricity bill"),
-            (user_id, 600.00, "Health", day(7), "Pharmacy"),
-            (user_id, 350.00, "Entertainment", day(9), "Movie tickets"),
-            (user_id, 2299.00, "Shopping", day(11), "New shoes"),
-            (user_id, 200.00, "Other", day(13), "Gift wrapping"),
-            (user_id, 280.75, "Food", day(15), "Dinner out"),
+        month = date.today().strftime("%Y-%m")
+        samples = [
+            (450.00, "Food", "01", "Groceries"),
+            (120.00, "Transport", "03", "Metro card top-up"),
+            (1800.00, "Bills", "05", "Electricity bill"),
+            (650.00, "Health", "08", "Pharmacy"),
+            (499.00, "Entertainment", "10", "Movie tickets"),
+            (2200.00, "Shopping", "12", "New shoes"),
+            (300.00, "Other", "14", "Gift wrap and card"),
+            (275.50, "Food", "15", "Dinner out"),
         ]
         conn.executemany(
-            "INSERT INTO expenses (user_id, amount, category, date, description) VALUES (?, ?, ?, ?, ?)",
-            expenses,
+            "INSERT INTO expenses (user_id, amount, category, date, description) "
+            "VALUES (?, ?, ?, ?, ?)",
+            [(user_id, amt, cat, f"{month}-{day}", desc) for amt, cat, day, desc in samples],
         )
         conn.commit()
+    finally:
+        conn.close()
+
+
+def create_user(name, email, password):
+    """Hash the password, insert a user and return the new id.
+
+    Raises sqlite3.IntegrityError if the email is already registered.
+    """
+    conn = get_db()
+    try:
+        cur = conn.execute(
+            "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+            (name, email, hash_password(password)),
+        )
+        conn.commit()
+        return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def get_user_by_email(email):
+    """Return the user row for this email, or None."""
+    conn = get_db()
+    try:
+        return conn.execute(
+            "SELECT * FROM users WHERE email = ?", (email,)
+        ).fetchone()
     finally:
         conn.close()
