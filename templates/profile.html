@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}Profile — Spendly{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set names = user.name.split() %}
+<section class="profile">
+
+    <header class="profile-card profile-header">
+        <div class="profile-avatar" aria-hidden="true">{{ names[0][0]|upper }}{% if names|length > 1 %}{{ names[-1][0]|upper }}{% endif %}</div>
+        <div class="profile-identity">
+            <h1 class="profile-name">{{ user.name }}</h1>
+            <p class="profile-email">{{ user.email }}</p>
+            <p class="profile-since">Member since {{ user.created_at|short_date }}</p>
+        </div>
+    </header>
+
+    <dl class="profile-stats">
+        <div class="profile-card">
+            <dt class="profile-stat-label">Total spent</dt>
+            <dd class="profile-stat-value">{{ summary.total|rupees }}</dd>
+        </div>
+        <div class="profile-card">
+            <dt class="profile-stat-label">Transactions</dt>
+            <dd class="profile-stat-value">{{ summary.count }}</dd>
+        </div>
+        <div class="profile-card">
+            <dt class="profile-stat-label">Top category</dt>
+            <dd class="profile-stat-value">{{ top_category }}</dd>
+        </div>
+    </dl>
+
+    {% if summary.count %}
+    <div class="profile-columns">
+        <section class="profile-card">
+            <h2 class="profile-heading">Recent Transactions</h2>
+            {# Roles are explicit because the mobile layout changes the table's display. #}
+            <table class="expense-table" role="table">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th role="columnheader" scope="col">Date</th>
+                        <th role="columnheader" scope="col">Description</th>
+                        <th role="columnheader" scope="col">Category</th>
+                        <th role="columnheader" scope="col" class="expense-amount">Amount</th>
+                    </tr>
+                </thead>
+                <tbody role="rowgroup">
+                    {% for expense in recent_expenses %}
+                    <tr role="row">
+                        <td role="cell" class="expense-date">{{ expense.date|short_date }}</td>
+                        <td role="cell" class="expense-description">{{ expense.description or "—" }}</td>
+                        <td role="cell" class="expense-category"><span class="category-badge cat-{{ expense.category|lower }}">{{ expense.category }}</span></td>
+                        <td role="cell" class="expense-amount">{{ expense.amount|rupees }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <section class="profile-card">
+            <h2 class="profile-heading">By Category</h2>
+            <ul class="category-list">
+                {% set highest = categories[0].total %}
+                {% for row in categories %}
+                <li class="category-row cat-{{ row.category|lower }}">
+                    <span>{{ row.category }}</span>
+                    <span class="category-amount">{{ row.total|rupees }}</span>
+                    <span class="category-track" aria-hidden="true">
+                        <span class="category-bar" style="width: {{ (row.total / highest * 100)|round(1) if highest else 0 }}%"></span>
+                    </span>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+    </div>
+    {% else %}
+    <section class="profile-card profile-empty">
+        <h2 class="profile-empty-title">No transactions yet</h2>
+        <p>Once you start tracking, your spending will show up here.</p>
+    </section>
+    {% endif %}
+
+</section>
+{% endblock %}
