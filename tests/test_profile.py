@@ -58,7 +58,7 @@ def test_shows_user_details_without_password_hash(app, client):
     html = profile_html(client)
     assert "Demo User" in html
     assert "demo@spendly.com" in html
-    assert "Member since 09 Mar 2025" in html
+    assert "Member since March 2025" in html
     assert password_hash not in html
     assert "coming in Step 4" not in html
 
@@ -103,6 +103,7 @@ def test_recent_expenses_newest_first(client):
     login(client)
     assert cells(profile_html(client), "expense-description") == [
         "Dinner out", "Gift wrap and card", "New shoes", "Movie tickets", "Pharmacy",
+        "Electricity bill", "Metro card top-up", "Groceries",
     ]
 
 
@@ -122,20 +123,20 @@ def test_missing_description_shows_dash(app, client, description):
     assert cells(profile_html(client), "expense-description")[0] == "—"
 
 
-def test_only_five_newest_on_same_date(app, client):
+def test_only_ten_newest_on_same_date(app, client):
     with app.app_context():
         user_id = get_user_by_email(DEMO["email"])["id"]
         conn = get_db()
         conn.executemany(
             "INSERT INTO expenses (user_id, amount, category, date, description) "
             "VALUES (?, ?, ?, ?, ?)",
-            [(user_id, 10, "Food", "2999-01-01", f"Same day {n}") for n in range(1, 8)],
+            [(user_id, 10, "Food", "2999-01-01", f"Same day {n}") for n in range(1, 13)],
         )
         conn.commit()
         conn.close()
     login(client)
     assert cells(profile_html(client), "expense-description") == [
-        f"Same day {n}" for n in (7, 6, 5, 4, 3)
+        f"Same day {n}" for n in range(12, 2, -1)
     ]
 
 

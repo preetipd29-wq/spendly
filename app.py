@@ -5,13 +5,10 @@ from datetime import datetime
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
+from database import queries
 from database.db import (
     create_user,
-    get_category_totals,
-    get_expense_summary,
-    get_recent_expenses,
     get_user_by_email,
-    get_user_by_id,
     init_db,
     seed_db,
 )
@@ -134,19 +131,26 @@ def profile():
     if not user_id:
         return redirect(url_for("login"))
 
-    user = get_user_by_id(user_id)
+    user = queries.get_user_by_id(user_id)
     if user is None:
         session.clear()
         return redirect(url_for("login"))
 
-    categories = get_category_totals(user_id)
+    # Transaction history
+    transactions = queries.get_recent_transactions(user_id)
+
+    # Summary stats
+    stats = queries.get_summary_stats(user_id)
+
+    # Category breakdown
+    categories = queries.get_category_breakdown(user_id)
+
     return render_template(
         "profile.html",
         user=user,
-        summary=get_expense_summary(user_id),
+        transactions=transactions,
+        stats=stats,
         categories=categories,
-        top_category=categories[0]["category"] if categories else "—",
-        recent_expenses=get_recent_expenses(user_id),
     )
 
 
