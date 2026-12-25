@@ -25,7 +25,7 @@ def test_get_login_renders_form(client):
 def test_valid_login_sets_session_and_redirects(app, client):
     resp = login(client)
     assert resp.status_code == 302
-    assert resp.headers["Location"].endswith("/")
+    assert resp.headers["Location"].endswith("/profile")
 
     with app.app_context():
         user = get_user_by_email(DEMO["email"])
@@ -105,13 +105,13 @@ def test_navbar_reflects_login_state(client):
 
 @pytest.mark.parametrize("path", ["/login", "/register"])
 @pytest.mark.parametrize("method", ["get", "post"])
-def test_signed_in_user_redirected_to_landing(client, path, method):
+def test_signed_in_user_redirected_to_profile(client, path, method):
     login(client)
     user_id = session_user_id(client)
 
     resp = getattr(client, method)(path)
     assert resp.status_code == 302
-    assert resp.headers["Location"].endswith("/")
+    assert resp.headers["Location"].endswith("/profile")
     assert session_user_id(client) == user_id
 
 
