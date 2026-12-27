@@ -10,6 +10,10 @@
 {% set names = user.name.split() %}
 <section class="profile">
 
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="auth-{{ 'success' if category == 'success' else 'error' }} profile-message" role="status">{{ message }}</p>
+    {% endfor %}
+
     <header class="profile-card profile-header">
         <div class="profile-avatar" aria-hidden="true">{{ names[0][0]|upper }}{% if names|length > 1 %}{{ names[-1][0]|upper }}{% endif %}</div>
         <div class="profile-identity">
@@ -17,6 +21,7 @@
             <p class="profile-email">{{ user.email }}</p>
             <p class="profile-since">Member since {{ user.member_since }}</p>
         </div>
+        <a href="{{ url_for('add_expense') }}" class="btn-primary profile-add">Add expense</a>
     </header>
 
     <section class="profile-card profile-filter" aria-label="Filter by date">
@@ -107,6 +112,7 @@
         {% else %}
         <h2 class="profile-empty-title">No transactions yet</h2>
         <p>Once you start tracking, your spending will show up here.</p>
+        <a href="{{ url_for('add_expense') }}" class="btn-primary profile-empty-action">Add your first expense</a>
         {% endif %}
     </section>
     {% endif %}

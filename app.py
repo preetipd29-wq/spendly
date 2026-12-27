@@ -2,17 +2,22 @@ import calendar
 import os
 import sqlite3
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
 from database import queries
 from database.db import (
+    CATEGORIES,
+    create_expense,
     create_user,
     get_user_by_email,
     init_db,
     seed_db,
 )
+
+MAX_EXPENSE_AMOUNT = 10_000_000  # one crore
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-change-me")
@@ -198,14 +203,87 @@ def profile():
     )
 
 
+@app.route("/analytics")
+def analytics():
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+    return render_template("analytics.html")
+
+
+@app.route("/expenses/add", methods=["GET", "POST"])
+def add_expense():
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+    if queries.get_user_by_id(user_id) is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    today = date.today()
+    values = {"date": today.isoformat()}
+    error = None
+    if request.method == "POST":
+        values = {
+            field: request.form.get(field, "").strip()
+            for field in ("amount", "category", "date", "description")
+        }
+        expense, error = _validate_expense(values, today)
+        if error is None:
+            create_expense(user_id, **expense)
+            flash("Expense added.", "success")
+            return redirect(url_for("profile"))
+
+    return render_template(
+        "add_expense.html",
+        categories=CATEGORIES,
+        today=today.isoformat(),
+        values=values,
+        error=error,
+    )
+
+
+def _validate_expense(values, today):
+    """Return (expense, error). The expense is ready to save, or None on error."""
+    if not values["amount"] or not values["category"] or not values["date"]:
+        return None, "Amount, category and date are required."
+
+    try:
+        amount = Decimal(values["amount"])
+    except InvalidOperation:
+        return None, "Please enter a valid amount."
+    if not amount.is_finite():
+        return None, "Please enter a valid amount."
+    if amount <= 0:
+        return None, "Amount must be greater than zero."
+    if amount.as_tuple().exponent < -2:
+        return None, "Amount can have at most 2 decimal places."
+    if amount > MAX_EXPENSE_AMOUNT:
+        return None, "Amount must be ₹1,00,00,000 or less."
+
+    if values["category"] not in CATEGORIES:
+        return None, "Please choose a valid category."
+
+    try:
+        spent_on = datetime.strptime(values["date"], "%Y-%m-%d").date()
+    except ValueError:
+        return None, "Please enter a valid date."
+    if spent_on > today:
+        return None, "Date cannot be in the future."
+
+    if len(values["description"]) > 200:
+        return None, "Description must be 200 characters or fewer."
+
+    return {
+        "amount": float(amount),
+        "category": values["category"],
+        "date": spent_on.isoformat(),
+        "description": values["description"] or None,
+    }, None
+
+
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/expenses/add")
-def add_expense():
-    return "Add expense — coming in Step 7"
-
 
 @app.route("/expenses/<int:id>/edit")
 def edit_expense(id):
