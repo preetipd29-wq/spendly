@@ -19,6 +19,28 @@
         </div>
     </header>
 
+    <section class="profile-card profile-filter" aria-label="Filter by date">
+        <div class="filter-presets">
+            {% for preset in presets %}
+            <a href="{{ url_for('profile', **{'from': preset.date_from, 'to': preset.date_to}) }}" class="filter-preset"{% if preset.date_from == date_from and preset.date_to == date_to %} aria-current="true"{% endif %}>{{ preset.label }}</a>
+            {% endfor %}
+        </div>
+        <form class="filter-form" action="{{ url_for('profile') }}" method="get">
+            <label class="filter-field">
+                <span>From</span>
+                <input type="date" name="from" class="form-input" value="{{ from_input or '' }}">
+            </label>
+            <label class="filter-field">
+                <span>To</span>
+                <input type="date" name="to" class="form-input" value="{{ to_input or '' }}">
+            </label>
+            <button type="submit" class="filter-apply">Apply</button>
+        </form>
+        {% if date_error %}
+        <p class="filter-error" role="alert">{{ date_error }}</p>
+        {% endif %}
+    </section>
+
     <dl class="profile-stats">
         <div class="profile-card">
             <dt class="profile-stat-label">Total spent</dt>
@@ -79,8 +101,13 @@
     </div>
     {% else %}
     <section class="profile-card profile-empty">
+        {% if date_from or date_to %}
+        <h2 class="profile-empty-title">No transactions in this period</h2>
+        <p>Try other dates, or <a href="{{ url_for('profile') }}">view all time</a>.</p>
+        {% else %}
         <h2 class="profile-empty-title">No transactions yet</h2>
         <p>Once you start tracking, your spending will show up here.</p>
+        {% endif %}
     </section>
     {% endif %}
 

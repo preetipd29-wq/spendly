@@ -1,6 +1,7 @@
+import calendar
 import os
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime
 
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
@@ -125,6 +126,36 @@ def privacy():
     return render_template("privacy.html")
 
 
+def _parse_date_range(from_value, to_value):
+    """Return (date_from, date_to, error). Dates are ISO strings, or None if blank."""
+    try:
+        date_from, date_to = (
+            datetime.strptime(value, "%Y-%m-%d").date().isoformat() if value else None
+            for value in (from_value.strip(), to_value.strip())
+        )
+    except ValueError:
+        return None, None, "Please enter valid dates."
+    if date_from and date_to and date_from > date_to:
+        return None, None, "Start date must be on or before end date."
+    return date_from, date_to, None
+
+
+def _date_presets(today):
+    """Return the filter presets; each covers whole months ending with this one."""
+    last_day = calendar.monthrange(today.year, today.month)[1]
+    date_to = today.replace(day=last_day).isoformat()
+    presets = []
+    for label, months in (("This month", 1), ("Last 3 months", 3), ("Last 6 months", 6)):
+        year, month = divmod(today.year * 12 + today.month - months, 12)
+        presets.append({
+            "label": label,
+            "date_from": date(year, month + 1, 1).isoformat(),
+            "date_to": date_to,
+        })
+    presets.append({"label": "All time", "date_from": None, "date_to": None})
+    return presets
+
+
 @app.route("/profile")
 def profile():
     user_id = session.get("user_id")
@@ -136,14 +167,20 @@ def profile():
         session.clear()
         return redirect(url_for("login"))
 
+    # Date filter
+    from_value = request.args.get("from", "")
+    to_value = request.args.get("to", "")
+    date_from, date_to, date_error = _parse_date_range(from_value, to_value)
+    period = {"date_from": date_from, "date_to": date_to}
+
     # Transaction history
-    transactions = queries.get_recent_transactions(user_id)
+    transactions = queries.get_recent_transactions(user_id, **period)
 
     # Summary stats
-    stats = queries.get_summary_stats(user_id)
+    stats = queries.get_summary_stats(user_id, **period)
 
     # Category breakdown
-    categories = queries.get_category_breakdown(user_id)
+    categories = queries.get_category_breakdown(user_id, **period)
 
     return render_template(
         "profile.html",
@@ -151,6 +188,13 @@ def profile():
         transactions=transactions,
         stats=stats,
         categories=categories,
+        presets=_date_presets(date.today()),
+        date_from=date_from,
+        date_to=date_to,
+        date_error=date_error,
+        # After an error, keep what was typed so it can be corrected.
+        from_input=from_value if date_error else date_from,
+        to_input=to_value if date_error else date_to,
     )
 
 
