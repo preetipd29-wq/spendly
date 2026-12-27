@@ -61,6 +61,87 @@
     font-size: 0.875rem;
 }
 
+/* Date filter */
+
+.profile-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+    padding: 1.25rem 2rem;
+    font-size: 0.875rem;
+}
+
+.filter-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.filter-preset {
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--ink-soft);
+    text-decoration: none;
+    transition: background 0.2s;
+}
+
+.filter-preset:hover { background: var(--paper-warm); }
+
+.filter-preset[aria-current] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--paper);
+}
+
+.filter-form {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.filter-field {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--ink-muted);
+}
+
+.filter-field .form-input {
+    min-width: 0;
+    padding: 0.4rem 0.6rem;
+    font-size: 0.875rem;
+}
+
+.filter-apply {
+    padding: 0.5rem 1.1rem;
+    background: var(--ink);
+    border: none;
+    border-radius: var(--radius-sm);
+    color: var(--paper);
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.filter-apply:hover { background: var(--accent); }
+
+.filter-preset:focus-visible,
+.filter-field .form-input:focus-visible,
+.filter-apply:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.filter-error {
+    flex-basis: 100%;
+    color: var(--danger);
+}
+
 /* Summary cards */
 
 .profile-stats {
@@ -233,6 +314,15 @@
     .profile-stats .profile-card { padding: 1.25rem 1rem; }
 
     .profile-header { gap: 1rem; }
+
+    .filter-form {
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+    }
+
+    .filter-field > span { flex: 0 0 2.75rem; }
+    .filter-field .form-input { flex: 1; }
 
     .profile-avatar {
         width: 64px;
