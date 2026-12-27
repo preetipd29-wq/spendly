@@ -19,6 +19,9 @@
     box-shadow: var(--shadow-card);
 }
 
+/* The grid gap already spaces the message */
+.profile-message { margin-bottom: 0; }
+
 /* Header */
 
 .profile-header {
@@ -59,6 +62,11 @@
 .profile-since {
     color: var(--ink-muted);
     font-size: 0.875rem;
+}
+
+.profile-add {
+    flex-shrink: 0;
+    margin-left: auto;
 }
 
 /* Date filter */
@@ -300,6 +308,8 @@
     font-weight: 400;
 }
 
+.profile-empty-action { margin-top: 1.25rem; }
+
 @media (max-width: 900px) {
     .profile-columns { grid-template-columns: minmax(0, 1fr); }
 }
@@ -313,7 +323,17 @@
     .profile-card,
     .profile-stats .profile-card { padding: 1.25rem 1rem; }
 
-    .profile-header { gap: 1rem; }
+    .profile-header {
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+
+    .profile-identity { flex: 1; }
+
+    .profile-add {
+        flex-basis: 100%;
+        text-align: center;
+    }
 
     .filter-form {
         flex-direction: column;
